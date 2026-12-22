@@ -380,6 +380,12 @@ marked `CONSTELLATION PATCH (io-uring)`:
   `blocking_lock_waits_never_take_a_queues_last_entry` fails without the
   budget (its second waiter takes the queue's last entry and is never
   answered) and passes with it.
+- **Listings, extended attributes and seeks count too** (`reply.rs`:
+  `hold_for_wait` on `ReplyDirectory`, `ReplyDirectoryPlus`, `ReplyXattr` and
+  `ReplyLseek`, as on the replies a parked write or open has). A filesystem
+  whose reads can wait for something held those entries outside the budget, so
+  nothing kept a queue's last entry free. `ring.rs`'s
+  `listings_xattrs_and_seeks_wait_within_the_lock_wait_budget`.
 - **Each budget downgrade is reported** (plan 38 Z2c; `uring/mod.rs`:
   `LockWaitDowngrades`; `mnt/mount_options.rs`:
   `Config::io_uring_lock_wait_downgrades`; `uring/ring.rs`:
