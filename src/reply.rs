@@ -1183,6 +1183,15 @@ impl ReplyDirectory {
         }
     }
 
+    /// CONSTELLATION PATCH (io-uring): as [`ReplyEmpty::hold_for_wait`], for a request of
+    /// this kind that the filesystem finds has to wait (a name in the page is not
+    /// settled yet; the page stays in the buffer meanwhile): one of its
+    /// queue's `depth - 1` lock-wait entries, or `false` when they are spent and the
+    /// filesystem must answer now. Always `true` over `/dev/fuse`.
+    pub fn hold_for_wait(&self) -> bool {
+        self.reply.hold_for_wait()
+    }
+
     /// Add an entry to the directory reply buffer. Returns true if the buffer is full.
     /// A transparent offset value can be provided for each entry. The kernel uses these
     /// value to request the next entries in further readdir calls
@@ -1238,6 +1247,15 @@ impl ReplyDirectoryPlus {
             reply: Reply::new(unique, sender),
             buf: DirEntPlusList::new(size),
         }
+    }
+
+    /// CONSTELLATION PATCH (io-uring): as [`ReplyEmpty::hold_for_wait`], for a request of
+    /// this kind that the filesystem finds has to wait (as
+    /// [`ReplyDirectory::hold_for_wait`]): one of its
+    /// queue's `depth - 1` lock-wait entries, or `false` when they are spent and the
+    /// filesystem must answer now. Always `true` over `/dev/fuse`.
+    pub fn hold_for_wait(&self) -> bool {
+        self.reply.hold_for_wait()
     }
 
     /// Add an entry to the directory reply buffer. Returns true if the buffer is full.
@@ -1349,6 +1367,15 @@ impl Reply for ReplyXattr {
 }
 
 impl ReplyXattr {
+    /// CONSTELLATION PATCH (io-uring): as [`ReplyEmpty::hold_for_wait`], for a request of
+    /// this kind that the filesystem finds has to wait (a read of something
+    /// that is not settled yet): one of its
+    /// queue's `depth - 1` lock-wait entries, or `false` when they are spent and the
+    /// filesystem must answer now. Always `true` over `/dev/fuse`.
+    pub fn hold_for_wait(&self) -> bool {
+        self.reply.hold_for_wait()
+    }
+
     /// Reply to a request with the size of an extended attribute
     pub fn size(self, size: u32) {
         self.reply
@@ -1383,6 +1410,15 @@ impl Reply for ReplyLseek {
 }
 
 impl ReplyLseek {
+    /// CONSTELLATION PATCH (io-uring): as [`ReplyEmpty::hold_for_wait`], for a request of
+    /// this kind that the filesystem finds has to wait (a read of something
+    /// that is not settled yet): one of its
+    /// queue's `depth - 1` lock-wait entries, or `false` when they are spent and the
+    /// filesystem must answer now. Always `true` over `/dev/fuse`.
+    pub fn hold_for_wait(&self) -> bool {
+        self.reply.hold_for_wait()
+    }
+
     /// Reply to a request with seeked offset
     pub fn offset(self, offset: i64) {
         self.reply.send_ll(&ll::ResponseStruct::new_lseek(offset));
