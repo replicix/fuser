@@ -3789,6 +3789,44 @@ pub(crate) mod test {
         ring.live.lock().outstanding = 0;
     }
 
+    /// CONSTELLATION PATCH (io-uring): a listing, an extended attribute and a seek that wait
+    /// take their queue's lock-wait entries as every other request does, and leave the last one.
+    #[test]
+    fn listings_xattrs_and_seeks_wait_within_the_lock_wait_budget() {
+        use crate::ll::RequestId;
+        use crate::reply::*;
+        let ring = Ring::new(7, true, not_fuse(), &[0], 5, 8192).unwrap();
+        let sender = |idx: usize| {
+            let unique = 91 + idx as u64;
+            let commit = fake_dispatched(&ring, idx, unique);
+            (RequestId(unique), ReplySender::Ring(commit))
+        };
+        let (unique, over) = sender(0);
+        let page = ReplyDirectory::new(unique, over, 4096);
+        let (unique, over) = sender(1);
+        let plus = ReplyDirectoryPlus::new(unique, over, 4096);
+        let (unique, over) = sender(2);
+        let xattr: ReplyXattr = Reply::new(unique, over);
+        let (unique, over) = sender(3);
+        let lseek: ReplyLseek = Reply::new(unique, over);
+        let (unique, over) = sender(4);
+        let last: ReplyEmpty = Reply::new(unique, over);
+        for _ in 0..2 {
+            assert!(page.hold_for_wait() && plus.hold_for_wait());
+            assert!(xattr.hold_for_wait() && lseek.hold_for_wait());
+            assert!(!last.hold_for_wait(), "every entry of the queue waits");
+        }
+        assert_eq!(ring.live.lock().lock_waits[0], 4);
+        // An answered one gives its entry back
+        lseek.offset(0);
+        assert!(last.hold_for_wait());
+        page.ok();
+        plus.ok();
+        xattr.size(0);
+        last.ok();
+        assert_eq!(ring.live.lock().lock_waits[0], 0);
+    }
+
     #[test]
     fn cancelled_wake_poll_degrades_to_timed_waits() {
         let Some(io) = try_ring_io(8, 16) else { return };
